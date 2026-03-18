@@ -1,0 +1,110 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../node_modules/.prisma/client"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id                       String   @id @default(cuid())
+  email                    String   @unique
+  name                     String
+  passwordHash             String?
+  avatarUrl                String?
+  githubUsername           String?
+  githubAccessToken        String?
+  plan                     String   @default("free")
+  extractionsUsedThisMonth Int      @default(0)
+  usageResetAt             DateTime @default(now())
+  createdAt                DateTime @default(now())
+  updatedAt                DateTime @updatedAt
+
+  projects    Project[]
+  extractions Extraction[]
+  aiSessions  AiSession[]
+}
+
+model Project {
+  id            String   @id @default(cuid())
+  userId        String
+  name          String
+  source        String
+  githubRepoUrl String?
+  githubBranch  String?
+  zipR2Key      String?
+  status        String   @default("uploading")
+  totalLoc      Int      @default(0)
+  fileCount     Int      @default(0)
+  detectedStack Json?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  user        User             @relation(fields: [userId], references: [id])
+  modules     DetectedModule[]
+  extractions Extraction[]
+  aiSessions  AiSession[]
+}
+
+model DetectedModule {
+  id              String   @id @default(cuid())
+  projectId       String
+  name            String
+  type            String
+  loc             Int      @default(0)
+  fileCount       Int      @default(0)
+  confidence      Int      @default(0)
+  backendFiles    Json     @default("[]")
+  frontendFiles   Json     @default("[]")
+  dependencies    Json     @default("[]")
+  sharedResources Json     @default("[]")
+  createdAt       DateTime @default(now())
+
+  project Project @relation(fields: [projectId], references: [id])
+}
+
+model Extraction {
+  id              String    @id @default(cuid())
+  projectId       String
+  userId          String
+  modulesSelected Json      @default("[]")
+  config          Json      @default("{}")
+  status          String    @default("queued")
+  outputR2Key     String?
+  downloadUrl     String?
+  errorMessage    String?
+  startedAt       DateTime?
+  completedAt     DateTime?
+  createdAt       DateTime  @default(now())
+
+  project Project          @relation(fields: [projectId], references: [id])
+  user    User             @relation(fields: [userId], references: [id])
+  steps   ExtractionStep[]
+}
+
+model ExtractionStep {
+  id           String    @id @default(cuid())
+  extractionId String
+  stepName     String
+  status       String    @default("pending")
+  message      String?
+  output       String?
+  startedAt    DateTime?
+  completedAt  DateTime?
+
+  extraction Extraction @relation(fields: [extractionId], references: [id])
+}
+
+model AiSession {
+  id             String   @id @default(cuid())
+  projectId      String
+  userId         String
+  messages       Json     @default("[]")
+  extractionPlan Json?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  project Project @relation(fields: [projectId], references: [id])
+  user    User    @relation(fields: [userId], references: [id])
+}
